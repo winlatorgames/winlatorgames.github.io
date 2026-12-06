@@ -1,0 +1,62 @@
+name: Deploy GitHub Pages (from SourceForge)
+
+# The site is built with Hugo, zipped as public.zip and uploaded to
+# SourceForge (web/winlatorgames/). This workflow downloads that zip,
+# unpacks it and publishes it to GitHub Pages.
+#
+# Runs on every push to main and can be started by hand from the Actions tab.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Download and unpack public.zip
+        run: |
+          set -euo pipefail
+          URL="https://sourceforge.net/projects/wahyu6070-project-android/files/web/winlatorgames/public.zip/download"
+          # A freshly uploaded file on SourceForge can return 404 for a few minutes,
+          # and a mirror sometimes serves an HTML page instead of the zip.
+          # Keep trying for ~15 minutes and check the archive before using it.
+          for i in $(seq 1 15); do
+            if curl -fsSL --retry 3 -o public.zip "$URL" && unzip -tq public.zip >/dev/null; then
+              break
+            fi
+            echo "Attempt $i/15 failed, retrying in 60 seconds..."
+            rm -f public.zip
+            sleep 60
+          done
+          [ -f public.zip ] || { echo "::error::Could not download public.zip from SourceForge."; exit 1; }
+          unzip -q public.zip -d public
+          [ -f public/index.html ] || { echo "::error::index.html is missing from the root of public.zip."; exit 1; }
+          echo "$(find public -type f | wc -l) files, $(du -sh public | cut -f1)"
+
+      - name: Upload artifact Pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
