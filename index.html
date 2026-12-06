@@ -3,22 +3,169 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Winlator Games</title>
+  <title>Winlator Games · Notes on running Windows apps on Android</title>
+  <meta name="description" content="Plain notes about Winlator, Wine and Box64 on Android phones.">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+  <a class="skip" href="#main">Skip to content</a>
+
   <header class="top">
-    <span class="brand">Winlator Games</span>
-    <button id="theme" class="theme" type="button" aria-label="Toggle dark mode">◐</button>
+    <div class="top-inner">
+      <a class="brand" href="index.html">Winlator Games</a>
+      <button class="menu-btn" id="menuBtn" type="button" aria-expanded="false" aria-controls="nav">Menu</button>
+      <nav id="nav" class="nav">
+        <a href="#what">What it is</a>
+        <a href="#how">How it works</a>
+        <a href="#phones">Phones</a>
+        <a href="#faq">FAQ</a>
+        <a href="about.html">About</a>
+      </nav>
+      <button id="theme" class="theme" type="button" aria-label="Toggle dark mode">◐</button>
+    </div>
   </header>
 
-  <main class="wrap">
-    <h1>Hello there</h1>
-    <p>A small static page. Nothing much to see here.</p>
-    <p class="muted">Last opened: <span id="now">just now</span></p>
+  <main id="main">
+    <section class="hero">
+      <div class="wrap">
+        <p class="eyebrow">Field notes</p>
+        <h1>Windows programs on an Android phone</h1>
+        <p class="lead">
+          Some notes we keep about Winlator: what it does, what slows it down,
+          and the settings people ask about most often. No downloads here, just reading.
+        </p>
+        <div class="hero-actions">
+          <a class="btn" href="#what">Start reading</a>
+          <a class="btn btn-ghost" href="about.html">About this page</a>
+        </div>
+      </div>
+    </section>
+
+    <section id="what" class="section">
+      <div class="wrap">
+        <h2>What it is</h2>
+        <p>
+          Winlator is an Android app that runs Windows x86 and x86_64 programs. It doesn't
+          emulate a whole PC. It glues together a few open-source projects: Wine handles the
+          Windows side, Box64 and Box86 translate x86 instructions into ARM ones, and a
+          graphics layer turns DirectX calls into something the phone's GPU understands.
+        </p>
+        <p>
+          Since it isn't a full emulator, it's a lot faster than most people expect. It's still
+          a phone, though. Heat, RAM and the GPU driver decide more than the app itself does.
+        </p>
+
+        <div class="cards">
+          <article class="card">
+            <h3>Wine</h3>
+            <p>Implements the Windows API on top of Linux. Programs think they're on Windows.</p>
+          </article>
+          <article class="card">
+            <h3>Box64 / Box86</h3>
+            <p>Translate x86 code to ARM on the fly, with a dynarec that caches translated blocks.</p>
+          </article>
+          <article class="card">
+            <h3>DXVK / VKD3D</h3>
+            <p>Turn Direct3D 9–12 calls into Vulkan. Older titles often run better through WineD3D.</p>
+          </article>
+          <article class="card">
+            <h3>Turnip</h3>
+            <p>An open Vulkan driver for Adreno GPUs. On Snapdragon phones it's usually the first thing to try.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="how" class="section alt">
+      <div class="wrap">
+        <h2>How a session usually goes</h2>
+        <ol class="steps">
+          <li>
+            <strong>Make a container.</strong>
+            A container is a small Windows install with its own screen size, graphics driver and
+            Box64 preset. Keeping one per program saves a lot of trouble later.
+          </li>
+          <li>
+            <strong>Install the runtimes.</strong>
+            Plenty of programs quietly need the Visual C++ redistributables or DirectX June 2010.
+            If something closes straight after launch, check this first.
+          </li>
+          <li>
+            <strong>Pick a resolution you can live with.</strong>
+            800×600 or 1280×720. Going lower usually helps more than any other single setting.
+          </li>
+          <li>
+            <strong>Map the controls.</strong>
+            The on-screen layout editor works, but a Bluetooth controller is far more comfortable.
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section id="phones" class="section">
+      <div class="wrap">
+        <h2>Rough guide by chipset</h2>
+        <p class="muted">Very rough. Cooling, RAM and Android version change the picture a lot.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Chipset</th><th>GPU</th><th>What to expect</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Snapdragon 8 Gen 1 – 8 Elite</td><td>Adreno 730–830</td><td>Best results, especially with Turnip</td></tr>
+              <tr><td>Snapdragon 7 / 7+ series</td><td>Adreno 6xx–7xx</td><td>Fine for older and lighter programs</td></tr>
+              <tr><td>Dimensity 8000 / 9000</td><td>Mali / Immortalis</td><td>Works; driver quirks are more common</td></tr>
+              <tr><td>Helio G series</td><td>Mali-G52 / G57</td><td>2D and very old 3D titles only</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="faq" class="section alt">
+      <div class="wrap">
+        <h2>Questions people ask</h2>
+        <div class="faq">
+          <div class="faq-item">
+            <button class="faq-q" type="button" aria-expanded="false">Does it need root?</button>
+            <div class="faq-a" hidden><p>No. It runs as a normal app.</p></div>
+          </div>
+          <div class="faq-item">
+            <button class="faq-q" type="button" aria-expanded="false">Why is the screen black?</button>
+            <div class="faq-a" hidden><p>Usually the graphics driver or the DirectX wrapper. Try another Turnip build, or switch between DXVK and WineD3D.</p></div>
+          </div>
+          <div class="faq-item">
+            <button class="faq-q" type="button" aria-expanded="false">Why does it get slower after ten minutes?</button>
+            <div class="faq-a" hidden><p>Thermal throttling. Lower the resolution, cap the frame rate, or take the case off.</p></div>
+          </div>
+          <div class="faq-item">
+            <button class="faq-q" type="button" aria-expanded="false">Can it run anti-cheat games?</button>
+            <div class="faq-a" hidden><p>Almost never. Kernel-level anti-cheat doesn't work under Wine on Android.</p></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap">
+        <h2>Changelog</h2>
+        <ul class="log">
+          <li><time>2026-12</time> Moved the notes into one page and added the chipset table.</li>
+          <li><time>2026-11</time> Rewrote the FAQ after a few too many questions about black screens.</li>
+          <li><time>2026-09</time> First version.</li>
+        </ul>
+      </div>
+    </section>
   </main>
 
-  <footer class="foot">&copy; <span id="year"></span> Winlator Games</footer>
+  <footer class="foot">
+    <div class="wrap foot-inner">
+      <span>&copy; <span id="year"></span> Winlator Games</span>
+      <span class="muted">Winlator is made by brunodev85. This page isn't affiliated with the project.</span>
+    </div>
+  </footer>
+
+  <button id="toTop" class="to-top" type="button" aria-label="Back to top" hidden>↑</button>
 
   <script src="js/main.js"></script>
 </body>
