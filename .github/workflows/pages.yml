@@ -1,0 +1,92 @@
+name: Deploy GitHub Pages
+
+# Fetches the most recent site build and publishes it to GitHub Pages.
+#
+# The build lives elsewhere as a GitHub Actions artifact named "site" that
+# holds public.zip. Where it comes from and the read-only token used to fetch
+# it are kept in repository secrets (SRC_REPO, SRC_TOKEN) and are never
+# printed: nothing below echoes a secret, an API URL or an API response.
+#
+# Runs on every push to main and can be started by hand from the Actions tab.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Fetch the latest site build
+        env:
+          SRC_REPO: ${{ secrets.SRC_REPO }}
+          SRC_TOKEN: ${{ secrets.SRC_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SRC_REPO:-}" ] || [ -z "${SRC_TOKEN:-}" ]; then
+            echo "::error::Repository secrets SRC_REPO and SRC_TOKEN must both be set."
+            exit 1
+          fi
+
+          # curl's own messages are discarded so no URL ever reaches the log.
+          # The Authorization header is not forwarded when the download
+          # redirects to another host.
+          api() {
+            curl -fsSL --retry 3 --retry-delay 5 \
+              -H "Authorization: Bearer ${SRC_TOKEN}" \
+              -H "Accept: application/vnd.github+json" \
+              -H "X-GitHub-Api-Version: 2022-11-28" \
+              "$@" 2>/dev/null
+          }
+
+          ID=""
+          for i in 1 2 3 4 5; do
+            ID="$(api "https://api.github.com/repos/${SRC_REPO}/actions/artifacts?name=site&per_page=50" \
+              | jq -r '[.artifacts[] | select(.expired == false and .workflow_run.head_branch == "main")]
+                       | sort_by(.created_at) | last | .id // empty' 2>/dev/null)" || ID=""
+            [ -n "$ID" ] && break
+            echo "Attempt $i/5: no build available yet, retrying in 30 seconds..."
+            sleep 30
+          done
+          if [ -z "$ID" ]; then
+            echo "::error::No site build could be found. Check that both secrets are correct and the token has not expired."
+            exit 1
+          fi
+
+          if ! api -o site.zip "https://api.github.com/repos/${SRC_REPO}/actions/artifacts/${ID}/zip"; then
+            echo "::error::The site build could not be downloaded."
+            exit 1
+          fi
+
+          unzip -q site.zip public.zip
+          unzip -q public.zip -d public
+          rm -f site.zip public.zip
+          [ -f public/index.html ] || { echo "::error::index.html is missing from the root of the build."; exit 1; }
+          echo "$(find public -type f | wc -l) files, $(du -sh public | cut -f1)"
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
